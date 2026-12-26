@@ -1,0 +1,6 @@
+{
+  "name": "Iron Mesa",
+  "description": "A fast-paced 3D tactical shooter optimized for 60 FPS featuring RNG loot chests, tiered weapon upgrades, expressive 3D emotes, and real-time 25-player multiplayer.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
