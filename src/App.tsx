@@ -215,7 +215,7 @@ export default function App() {
               IRON MESA
             </h1>
             <p className="text-xs text-[#b8c0ca] mb-4 leading-relaxed">
-              RNG supply chests, 14 weapons, armor plating, 16 upgrades, and 3D emotes across 8 arenas.
+              RNG supply chests, {Object.keys(WEAPON_DEFS).length} weapons &amp; gear, armor plating, {Object.keys(UPGRADE_DEFS).length} upgrades, and 3D emotes across 8 arenas.
             </p>
 
             {/* Mode Segmented Control */}
@@ -642,7 +642,7 @@ export default function App() {
 
               {/* Active Upgrade Mods */}
               {upgradeEntries.length > 0 && (
-                <div className="mt-2.5 pt-2 border-t border-white/10 flex flex-wrap gap-x-2.5 gap-y-1 text-[11px]">
+                <div className="mt-2.5 pt-2 border-t border-white/10 max-h-20 overflow-y-auto pr-1 flex flex-wrap gap-x-2.5 gap-y-1 text-[11px]">
                   {upgradeEntries.map(([id, stacks]) => (
                     <span key={id} className="text-[#fbbf24] font-medium whitespace-nowrap">
                       {UPGRADE_DEFS[id].name.split(' ')[0]} ×{stacks}
@@ -709,10 +709,13 @@ export default function App() {
               <div className="flex items-start justify-between gap-2 mb-1">
                 <div className="min-w-0">
                   <div
-                    className="text-[11px] font-semibold tracking-wide"
+                    className="text-[11px] font-semibold tracking-wide flex items-center gap-1.5"
                     style={{ color: activeRarity.hex }}
                   >
-                    {activeRarity.label}
+                    <span>{activeRarity.label}</span>
+                    {activeWeaponDef.category === 'movement' && (
+                      <span className="text-cyan-300">· Movement</span>
+                    )}
                   </div>
                   <div className="font-display font-bold text-base text-white truncate">
                     {activeWeaponDef.name}
@@ -737,12 +740,12 @@ export default function App() {
                 </div>
               ) : (
                 <div className="flex items-center justify-between text-[11px] text-[#9aa3ae] mt-1">
-                  <span>{activeWeaponDef.shortDesc}</span>
-                  <span className="font-mono-num">R</span>
+                  <span className="truncate pr-2">{activeWeaponDef.shortDesc}</span>
+                  <span className="font-mono-num shrink-0">R</span>
                 </div>
               )}
 
-              {/* Inventory Slots (up to 3 weapons from chests) */}
+              {/* Inventory Slots (up to 5 weapons & movement items from chests) */}
               {hud.inventory.length > 1 && (
                 <div className="mt-2.5 pt-2 border-t border-white/10 flex items-center gap-1">
                   {hud.inventory.map((w, idx) => (
@@ -750,7 +753,7 @@ export default function App() {
                       key={`${w.id}_${idx}`}
                       type="button"
                       onClick={() => engineRef.current?.switchSlot(idx)}
-                      className={`flex-1 py-1 px-1.5 rounded text-[11px] font-medium truncate cursor-pointer border transition-colors ${
+                      className={`flex-1 min-w-0 py-1 px-1 rounded text-[10px] font-medium truncate cursor-pointer border transition-colors ${
                         idx === hud.activeSlot
                           ? 'bg-white/14 text-white'
                           : 'bg-black/30 text-[#9aa3ae] border-transparent hover:text-white'

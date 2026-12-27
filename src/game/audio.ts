@@ -131,6 +131,81 @@ class SoundEngine {
         this.playNoise(0.2, 520, 0.55, 0.24);
         this.playTone('triangle', 220, 56, 0.22, 0.2);
         break;
+      // 6 Movement Items
+      case 'grapple':
+        this.playNoise(0.12, 2400, 1.8, 0.14);
+        this.playTone('triangle', 520, 1180, 0.14, 0.14);
+        break;
+      case 'shock_bow':
+      case 'bounce_pad':
+      case 'repulsor':
+        this.playNoise(0.18, 860, 0.7, 0.2);
+        this.playTone('sine', 480, 95, 0.24, 0.22);
+        this.playTone('triangle', 220, 740, 0.16, 0.1, 0.03);
+        break;
+      case 'jet_pack':
+        this.playNoise(0.22, 720, 0.45, 0.2);
+        this.playTone('sawtooth', 120, 260, 0.18, 0.12);
+        break;
+      case 'blink_blade':
+        this.playNoise(0.08, 3200, 1.8, 0.14);
+        this.playTone('sine', 1320, 320, 0.16, 0.15);
+        break;
+      // New ballistic / shotgun / sniper / energy / launcher voices
+      case 'deagle':
+      case 'revolver':
+        this.playNoise(0.14, 1250, 0.85, 0.24);
+        this.playTone('sawtooth', 260, 54, 0.16, 0.2);
+        break;
+      case 'dual_smg':
+        this.playNoise(0.05, 2250, 1.0, 0.11);
+        this.playTone('square', 340, 110, 0.05, 0.07);
+        break;
+      case 'silenced_smg':
+        this.playNoise(0.055, 2800, 1.9, 0.08);
+        this.playTone('sine', 240, 95, 0.055, 0.08);
+        break;
+      case 'bullpup':
+      case 'battle_rifle':
+      case 'ak_rifle':
+      case 'marksman':
+        this.playNoise(0.1, weaponId === 'battle_rifle' ? 1050 : 1380, 0.85, 0.18);
+        this.playTone('triangle', weaponId === 'ak_rifle' ? 185 : 240, 58, 0.1, 0.16);
+        break;
+      case 'double_barrel':
+      case 'sawed_off':
+      case 'flechette':
+        this.playNoise(0.24, 540, 0.5, 0.3);
+        this.playTone('sawtooth', 135, 34, 0.24, 0.22);
+        break;
+      case 'heavy_sniper':
+      case 'bolt_sniper':
+        this.playNoise(0.28, 1750, 0.75, 0.3);
+        this.playTone('sawtooth', 390, 36, 0.32, 0.26);
+        break;
+      case 'laser_rifle':
+      case 'gatling_laser':
+      case 'cryo_rifle':
+        this.playTone('sine', weaponId === 'cryo_rifle' ? 1150 : 980, 290, 0.1, 0.11);
+        this.playTone('triangle', 1600, 420, 0.08, 0.06);
+        break;
+      case 'ion_cannon':
+      case 'tesla':
+      case 'plasma_pistol':
+      case 'acid_sprayer':
+        this.playNoise(0.11, 1400, 1.2, 0.11);
+        this.playTone('sawtooth', weaponId === 'ion_cannon' ? 420 : 680, 110, 0.18, 0.14);
+        break;
+      case 'rpg':
+      case 'cluster_launcher':
+      case 'grenade_pistol':
+        this.playNoise(0.2, 360, 0.7, 0.26);
+        this.playTone('sine', 165, 38, 0.28, 0.26);
+        break;
+      case 'harpoon':
+        this.playNoise(0.09, 2100, 1.9, 0.12);
+        this.playTone('triangle', 480, 120, 0.16, 0.18);
+        break;
     }
   }
 
@@ -159,13 +234,15 @@ class SoundEngine {
     if (!this.ctx || this.muted) return;
     this.playNoise(0.12, 900, 1.0, 0.09);
     const notes =
-      rarity === 'legendary'
-        ? [523, 659, 784, 1046]
-        : rarity === 'epic'
-          ? [440, 554, 659, 880]
-          : rarity === 'rare'
-            ? [392, 494, 587]
-            : [330, 440];
+      rarity === 'mythic'
+        ? [523, 659, 784, 1046, 1318]
+        : rarity === 'legendary'
+          ? [523, 659, 784, 1046]
+          : rarity === 'epic'
+            ? [440, 554, 659, 880]
+            : rarity === 'rare'
+              ? [392, 494, 587]
+              : [330, 440];
     notes.forEach((n, idx) => {
       this.playTone('triangle', n, n * 1.01, 0.26, 0.11, idx * 0.065);
     });

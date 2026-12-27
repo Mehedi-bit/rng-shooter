@@ -315,13 +315,33 @@ function applyDamageToPlayer(
   const now = Date.now();
   target.lastDamagedAt = now;
 
+  // Evasion dodge chance (max 40%)
+  const evasionChance = Math.min(0.4, (target.upgrades.evasion || 0) * 0.08);
+  if (evasionChance > 0 && Math.random() < evasionChance) {
+    return false;
+  }
+
+  // Bot damage resistance (Flak Vest, max 45%)
+  let adjusted = amount;
+  if (!attacker) {
+    const botRes = Math.min(0.45, (target.upgrades.blast_resist || 0) * 0.1);
+    adjusted = Math.max(1, adjusted * (1 - botRes));
+  }
+
   // Armor mitigates incoming damage by 35%-65% while plating durability lasts!
   const dr = computeArmorMitigation(target.armor, target.upgrades.fortify || 0);
-  const mitigatedDmg = dr > 0 ? Math.max(1, amount * (1 - dr)) : amount;
+  const mitigatedDmg = dr > 0 ? Math.max(1, adjusted * (1 - dr)) : adjusted;
   if (target.armor > 0) {
     // Wear down armor durability proportionally to damage blocked
-    const wear = Math.max(1, amount * 0.42);
+    const wear = Math.max(1, adjusted * 0.42);
     target.armor = Math.max(0, target.armor - wear);
+  }
+
+  // Reactive Spikes (thorns) reflect damage to attacking player
+  const thornsStacks = target.upgrades.thorns || 0;
+  if (thornsStacks > 0 && attacker && attacker.id !== target.id && attacker.alive) {
+    const reflect = Math.max(1, Math.round(amount * 0.25 * thornsStacks));
+    attacker.hp = Math.max(1, attacker.hp - reflect);
   }
 
   let rem = mitigatedDmg;
@@ -345,10 +365,13 @@ function applyDamageToPlayer(
   if (target.hp <= 0) {
     target.alive = false;
     target.deaths += 1;
-    target.respawnAt = now + 3200;
+    const swStacks = target.upgrades.second_wind || 0;
+    const respawnMs = Math.max(1200, 3200 - swStacks * 600);
+    target.respawnAt = now + respawnMs;
     if (attacker && attacker.id !== target.id) {
       attacker.kills += 1;
-      attacker.score += 100;
+      const scoreMult = 1 + (attacker.upgrades.score_boost || 0) * 0.25;
+      attacker.score += Math.round(100 * scoreMult);
       const vampStacks = attacker.upgrades.vamp || 0;
       if (vampStacks > 0) {
         attacker.hp = Math.min(attacker.maxHp, attacker.hp + vampStacks * 14);
@@ -356,6 +379,10 @@ function applyDamageToPlayer(
       const scavStacks = attacker.upgrades.scavenger || 0;
       if (scavStacks > 0) {
         attacker.armor = Math.min(attacker.maxArmor, attacker.armor + scavStacks * 8);
+      }
+      const ksStacks = attacker.upgrades.kill_shield || 0;
+      if (ksStacks > 0) {
+        attacker.shield = Math.min(attacker.maxShield, attacker.shield + ksStacks * 18);
       }
       pushFeed(room, attacker.name, target.name, weaponName || 'Carbine', attacker.colorHex);
       if (room.mode === 'ffa' && attacker.kills >= FFA_TARGET_SCORE && !room.winner) {
@@ -382,7 +409,8 @@ function applyDamageToBot(
     bot.alive = false;
     bot.respawnAt = Date.now() + (room.mode === 'coop' ? 3500 : 6500);
     attacker.kills += 1;
-    attacker.score += bot.kind === 'drone' ? 60 : 80;
+    const scoreMult = 1 + (attacker.upgrades.score_boost || 0) * 0.25;
+    attacker.score += Math.round((bot.kind === 'drone' ? 60 : 80) * scoreMult);
     const vampStacks = attacker.upgrades.vamp || 0;
     if (vampStacks > 0) {
       attacker.hp = Math.min(attacker.maxHp, attacker.hp + vampStacks * 14);
@@ -390,6 +418,10 @@ function applyDamageToBot(
     const scavStacks = attacker.upgrades.scavenger || 0;
     if (scavStacks > 0) {
       attacker.armor = Math.min(attacker.maxArmor, attacker.armor + scavStacks * 8);
+    }
+    const ksStacks = attacker.upgrades.kill_shield || 0;
+    if (ksStacks > 0) {
+      attacker.shield = Math.min(attacker.maxShield, attacker.shield + ksStacks * 18);
     }
     pushFeed(
       room,
@@ -500,7 +532,7 @@ setInterval(() => {
       }
     }
 
-    // Player respawn & shield regen
+    // Player respawn, shield regen & passive HP/Armor regen
     const roomBoxes = getMapDef(room.mapId).boxes;
     for (const p of room.players.values()) {
       if (!p.alive && now >= p.respawnAt) {
@@ -510,10 +542,23 @@ setInterval(() => {
         p.y = groundHeightAtBoxes(roomBoxes, sp.x, sp.z);
         p.hp = p.maxHp;
         p.shield = p.maxShield;
-        p.armor = Math.max(p.armor, Math.round(p.maxArmor * 0.5));
+        const swBonus = (p.upgrades.second_wind || 0) * 25;
+        p.armor = Math.min(p.maxArmor, Math.max(p.armor, Math.round(p.maxArmor * 0.5) + swBonus));
         p.alive = true;
-      } else if (p.alive && p.shield < p.maxShield && now - p.lastDamagedAt > 4200) {
-        p.shield = Math.min(p.maxShield, p.shield + 16 * dt);
+      } else if (p.alive) {
+        const delayMs = Math.max(1500, 4200 - (p.upgrades.shield_delay || 0) * 600);
+        if (p.shield < p.maxShield && now - p.lastDamagedAt > delayMs) {
+          const regenRate = 16 * (1 + (p.upgrades.shield_regen || 0) * 0.35);
+          p.shield = Math.min(p.maxShield, p.shield + regenRate * dt);
+        }
+        const hpRegen = (p.upgrades.hp_regen || 0) * 3;
+        if (hpRegen > 0 && p.hp < p.maxHp) {
+          p.hp = Math.min(p.maxHp, p.hp + hpRegen * dt);
+        }
+        const armRegen = (p.upgrades.armor_regen || 0) * 2;
+        if (armRegen > 0 && p.armor < p.maxArmor) {
+          p.armor = Math.min(p.maxArmor, p.armor + armRegen * dt);
+        }
       }
       if (p.activeEmote && now >= p.emoteUntilMs) {
         p.activeEmote = null;
@@ -677,6 +722,12 @@ setInterval(() => {
           const waveBonus = Math.min(5, Math.floor((room.wave - 1) * 0.7));
           const dmg = (bot.kind === 'drone' ? 4 : 6) + waveBonus;
           applyDamageToPlayer(room, target, dmg, bot.x, bot.z);
+          // Reactive Spikes reflect damage back onto attacking bot!
+          const thornsStacks = target.upgrades.thorns || 0;
+          if (thornsStacks > 0 && bot.alive) {
+            const reflect = Math.max(1, Math.round(dmg * 0.6 * thornsStacks));
+            applyDamageToBot(room, bot, reflect, target, 'Reactive Spikes');
+          }
         }
       }
     }
@@ -839,7 +890,7 @@ async function bootstrap() {
           player.id,
         );
 
-        const maxAllowedDmg = Math.round(wDef.baseDamage * 2.2 * 2.6 * 2.5) * (wDef.pellets > 1 ? 1.5 : 1);
+        const maxAllowedDmg = Math.round(wDef.baseDamage * 3.8 * 3.5 * 3.2) * (wDef.pellets > 1 ? 1.5 : 1);
         const dmg = Math.max(1, Math.min(maxAllowedDmg, Number(msg.damage) || wDef.baseDamage));
 
         if (msg.hitTargetId && msg.hitKind === 'bot') {
@@ -941,7 +992,8 @@ async function bootstrap() {
         const chest = room.chests.find((c) => c.id === msg.chestId);
         if (!chest || !chest.ready) return;
         const dist = Math.hypot(player.x - chest.x, player.z - chest.z);
-        if (dist > 6.5) return;
+        const maxReach = 6.5 + (player.upgrades.magnet || 0) * 2.2;
+        if (dist > maxReach) return;
 
         // Idempotent chest open
         const now = Date.now();
@@ -950,7 +1002,7 @@ async function bootstrap() {
         chest.lastOpenedBy = player.name;
         chest.lastOpenedAt = now;
 
-        const loot = rollChestLoot(room.wave);
+        const loot = rollChestLoot(room.wave, player.upgrades.luck || 0);
         // Apply preview rarity bias for visual honesty
         loot.rarity = chest.previewRarity;
         if (loot.kind === 'weapon' && loot.weaponId) {
@@ -980,6 +1032,18 @@ async function bootstrap() {
           } else if (loot.upgradeId === 'vitality') {
             player.maxHp += 30;
             player.hp = Math.min(player.maxHp, player.hp + 45);
+          } else if (loot.upgradeId === 'heavy_plate') {
+            player.maxArmor += 25;
+            player.armor = Math.min(player.maxArmor, player.armor + 25);
+            player.maxHp += 20;
+            player.hp = Math.min(player.maxHp, player.hp + 20);
+          } else if (loot.upgradeId === 'titan_core') {
+            player.maxHp += 20;
+            player.hp = Math.min(player.maxHp, player.hp + 20);
+            player.maxShield += 20;
+            player.shield = Math.min(player.maxShield, player.shield + 20);
+            player.maxArmor += 20;
+            player.armor = Math.min(player.maxArmor, player.armor + 20);
           }
         }
         player.score += 35;

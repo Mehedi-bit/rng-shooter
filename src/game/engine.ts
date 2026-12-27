@@ -201,6 +201,7 @@ export class IronMesaEngine {
   private yaw = 0;
   private pitch = 0;
   private onGround = true;
+  private airJumpsRemaining = 0;
   private hp = 100;
   private maxHp = 100;
   private shield = 50;
@@ -495,7 +496,7 @@ export class IronMesaEngine {
   private seedPreviewChests(mapId: MapId) {
     this.clearChests();
     const mapDef = getMapDef(mapId);
-    const previewRarities: Rarity[] = ['legendary', 'epic', 'rare', 'rare', 'common', 'epic', 'rare', 'common'];
+    const previewRarities: Rarity[] = ['mythic', 'legendary', 'epic', 'rare', 'common', 'epic', 'rare', 'common'];
     mapDef.chests.forEach((sp, idx) => {
       const r = previewRarities[idx % previewRarities.length];
       const vis = createLootChestModel(r, this.textures.shadowBlob);
@@ -785,6 +786,16 @@ export class IronMesaEngine {
       });
       if (msg.killed) {
         this.spawnBurst(msg.x, msg.y, msg.z, 0xf59e0b, 14, 7.5);
+        // Blitz Mag: instant magazine refill on kill!
+        if ((this.upgrades.kill_reload || 0) > 0) {
+          const curW = this.inventory[this.activeSlot];
+          if (curW) {
+            curW.ammo = curW.magSize;
+            this.reloading = false;
+            this.reloadTimer = 0;
+            this.emitHud(true);
+          }
+        }
       }
       return;
     }
@@ -816,16 +827,18 @@ export class IronMesaEngine {
           const inst = buildWeaponInstance(msg.loot.weaponId, msg.loot.rarity);
           // Apply mag upgrades
           const magStacks = this.upgrades.mag || 0;
-          if (magStacks > 0) {
-            inst.magSize = Math.round(inst.magSize * (1 + magStacks * 0.25));
+          const extStacks = this.upgrades.extended_mag || 0;
+          const magMult = 1 + magStacks * 0.25 + extStacks * 0.2;
+          if (magMult > 1) {
+            inst.magSize = Math.round(inst.magSize * magMult);
             inst.ammo = inst.magSize;
           }
-          // Replace if same weapon type, or fill up to 4 slots
+          // Replace if same weapon type, or fill up to 5 slots
           const sameIdx = this.inventory.findIndex((w) => w.id === inst.id);
           if (sameIdx >= 0) {
             this.inventory[sameIdx] = inst;
             this.activeSlot = sameIdx;
-          } else if (this.inventory.length < 4) {
+          } else if (this.inventory.length < 5) {
             this.inventory.push(inst);
             this.activeSlot = this.inventory.length - 1;
           } else {
@@ -837,9 +850,10 @@ export class IronMesaEngine {
           const uId = msg.loot.upgradeId;
           const uDef = UPGRADE_DEFS[uId];
           this.upgrades[uId] = Math.min(uDef.maxStacks, (this.upgrades[uId] || 0) + 1);
-          if (uId === 'mag') {
+          if (uId === 'mag' || uId === 'extended_mag') {
+            const mult = uId === 'mag' ? 1.25 : 1.2;
             this.inventory.forEach((w) => {
-              w.magSize = Math.round(w.magSize * 1.2);
+              w.magSize = Math.round(w.magSize * mult);
               w.ammo = w.magSize;
             });
           }
@@ -1013,29 +1027,40 @@ export class IronMesaEngine {
   // ---- Combat & Interaction ----
 
   private getEffectiveFireInterval(w: WeaponInstance): number {
+    const def = WEAPON_DEFS[w.id];
     const rateStacks = this.upgrades.firerate || 0;
-    return w.fireInterval / (1 + rateStacks * 0.16);
+    const triggerStacks = this.upgrades.auto_trigger || 0;
+    const moveCdStacks = def.category === 'movement' ? this.upgrades.move_cooldown || 0 : 0;
+    return w.fireInterval / (1 + rateStacks * 0.16 + triggerStacks * 0.1 + moveCdStacks * 0.22);
   }
 
   private getEffectiveDamage(w: WeaponInstance): number {
+    const def = WEAPON_DEFS[w.id];
     const dmgStacks = this.upgrades.damage || 0;
-    return Math.round(w.damage * (1 + dmgStacks * 0.2));
+    const hvStacks = this.upgrades.high_vel || 0;
+    const heavyBonus = def.baseDamage >= 45 || def.splashRadius > 0 ? (this.upgrades.chain_dmg || 0) * 0.12 : 0;
+    return Math.round(w.damage * (1 + dmgStacks * 0.2 + hvStacks * 0.08 + heavyBonus));
+  }
+
+  private getReloadDuration(w: WeaponInstance): number {
+    const magStacks = this.upgrades.mag || 0;
+    const reloadStacks = this.upgrades.reload || 0;
+    const qhStacks = this.upgrades.quick_hands || 0;
+    return w.reloadTime / (1 + magStacks * 0.12 + reloadStacks * 0.22 + qhStacks * 0.18);
   }
 
   private startReload() {
     const w = this.inventory[this.activeSlot];
     if (!w || this.reloading || w.ammo >= w.magSize) return;
     this.reloading = true;
-    const magStacks = this.upgrades.mag || 0;
-    const reloadStacks = this.upgrades.reload || 0;
-    this.reloadTimer = w.reloadTime / (1 + magStacks * 0.12 + reloadStacks * 0.22);
+    this.reloadTimer = this.getReloadDuration(w);
     soundEngine.reload();
     this.emitHud(true);
   }
 
   private findNearbyChest(): NetChest | null {
     let best: NetChest | null = null;
-    let bestDist = 4.2;
+    let bestDist = 4.2 + (this.upgrades.magnet || 0) * 2.0;
     for (const entry of this.chests.values()) {
       if (!entry.data.ready) continue;
       const d = Math.hypot(entry.data.x - this.playerPos.x, entry.data.z - this.playerPos.z);
@@ -1069,14 +1094,25 @@ export class IronMesaEngine {
     }
 
     const def = WEAPON_DEFS[w.id];
-    w.ammo -= 1;
+    const isFirstShot = w.ammo === w.magSize;
+    // Smart Feed: chance not to consume ammo
+    const refundChance = Math.min(0.65, (this.upgrades.ammo_refund || 0) * 0.2);
+    if (refundChance <= 0 || Math.random() >= refundChance) {
+      w.ammo -= 1;
+    }
+
     const steadyStacks = this.upgrades.steady || 0;
-    const stabilityMult = Math.max(0.25, 1 - steadyStacks * 0.25);
+    const hvStacks = this.upgrades.high_vel || 0;
+    const tightStacks = this.upgrades.tight_spread || 0;
+    const noBloomStacks = this.upgrades.no_bloom || 0;
+    const stabilityMult = Math.max(0.22, 1 - steadyStacks * 0.25 - hvStacks * 0.1);
+    const spreadMult = Math.max(0.2, 1 - tightStacks * 0.2 - steadyStacks * 0.15);
+    const bloomMult = Math.max(0.15, 1 - noBloomStacks * 0.3);
 
     this.fireCooldown = this.getEffectiveFireInterval(w);
     this.recoilPitch += def.recoilKick * stabilityMult;
     this.recoilZ = Math.min(0.16, this.recoilZ + def.recoilKick * 2.2 * stabilityMult);
-    this.spreadBloom = Math.min(0.055, this.spreadBloom + 0.011 * stabilityMult);
+    this.spreadBloom = Math.min(0.055, this.spreadBloom + 0.011 * stabilityMult * bloomMult);
     this.muzzleLife = 0.06;
     this.screenShake = Math.min(0.2, this.screenShake + def.recoilKick * 0.65 * stabilityMult);
 
@@ -1085,14 +1121,97 @@ export class IronMesaEngine {
     // World origin for muzzle tracer
     this.muzzleSprite.getWorldPosition(_v1);
     const camPos = this.camera.position;
-    const dmg = this.getEffectiveDamage(w);
+    const baseDmg = this.getEffectiveDamage(w);
+    const firstShotMult = isFirstShot ? 1 + (this.upgrades.first_shot || 0) * 0.35 : 1;
     const splashStacks = this.upgrades.explosive || 0;
-    const splashRadius = def.splashRadius + (splashStacks > 0 ? 2.4 + splashStacks * 1.1 : 0);
-    const pierceStacks = (this.upgrades.pierce || 0) + (w.id === 'railgun' || w.id === 'crossbow' ? 1 : 0);
-    const extraProjectiles = this.upgrades.multishot || 0;
-    const totalPellets = def.pellets + extraProjectiles;
+    const blastAreaMult = 1 + (this.upgrades.blast_radius || 0) * 0.25;
+    const splashRadius = (def.splashRadius + (splashStacks > 0 ? 2.4 + splashStacks * 1.1 : 0)) * blastAreaMult;
+    const pierceStacks =
+      (this.upgrades.pierce || 0) +
+      (w.id === 'railgun' || w.id === 'crossbow' || w.id === 'harpoon' || w.id === 'heavy_sniper' ? 1 : 0);
+    const twinBonus = Math.random() < Math.min(0.6, (this.upgrades.twin_barrel || 0) * 0.12) ? 1 : 0;
+    const extraProjectiles = (this.upgrades.multishot || 0) + twinBonus;
+    const totalPellets = def.category === 'movement' ? 1 : def.pellets + extraProjectiles;
     const headMult = 1.45 + (this.upgrades.headshot || 0) * 0.25;
-    const spreadTotal = (def.spread + this.spreadBloom) * stabilityMult + (extraProjectiles > 0 && def.pellets === 1 ? 0.014 : 0);
+    const critChance = Math.min(0.65, (this.upgrades.crit_chance || 0) * 0.1);
+    const critMult = 1.5 + (this.upgrades.crit_dmg || 0) * 0.3;
+    const rangeTotal = def.range * (1 + (this.upgrades.range_boost || 0) * 0.2);
+    const spreadTotal =
+      (def.spread * spreadMult + this.spreadBloom) +
+      (extraProjectiles > 0 && def.pellets === 1 ? 0.014 : 0);
+
+    // Dedicated Movement Item Impulse / Grapple / Blink / Bounce / Jet Execution!
+    if (def.category === 'movement' && def.movementKind) {
+      const mPower = (def.movementPower || 20) * (1 + (this.upgrades.move_cooldown || 0) * 0.12);
+      _euler.set(this.pitch, this.yaw, 0, 'YXZ');
+      _fwd.set(0, 0, -1).applyEuler(_euler).normalize();
+      this.raycaster.set(camPos, _fwd);
+      this.raycaster.far = rangeTotal;
+      const staticHits = this.raycaster.intersectObjects(this.shootableStatics, false);
+      const hitDist = staticHits.length > 0 ? staticHits[0].distance : Math.min(28, rangeTotal);
+      const hx = camPos.x + _fwd.x * hitDist;
+      const hy = camPos.y + _fwd.y * hitDist;
+      const hz = camPos.z + _fwd.z * hitDist;
+
+      if (def.movementKind === 'grapple') {
+        this.playerVel.x = _fwd.x * mPower;
+        this.playerVel.y = Math.max(8.5, _fwd.y * mPower * 0.85 + 6.5);
+        this.playerVel.z = _fwd.z * mPower;
+        this.onGround = false;
+        this.spawnRing(hx, hy, hz, def.tracerColor, 2.8, 0.45);
+      } else if (def.movementKind === 'jet') {
+        this.playerVel.x += _fwd.x * (mPower * 0.65);
+        this.playerVel.y = Math.min(22, Math.max(this.playerVel.y + 7.5, mPower * 0.82));
+        this.playerVel.z += _fwd.z * (mPower * 0.65);
+        this.onGround = false;
+        this.spawnRing(this.playerPos.x, this.playerPos.y, this.playerPos.z, def.tracerColor, 3.4, 0.35);
+      } else if (def.movementKind === 'bounce') {
+        this.playerVel.y = Math.max(18, mPower);
+        this.playerVel.x += _fwd.x * 8.5;
+        this.playerVel.z += _fwd.z * 8.5;
+        this.onGround = false;
+        this.spawnRing(this.playerPos.x, this.playerPos.y, this.playerPos.z, def.tracerColor, 4.6, 0.5);
+      } else if (def.movementKind === 'blink') {
+        const blinkDist = Math.min(hitDist - 1.2, mPower);
+        if (blinkDist > 1.0) {
+          this.playerPos.x += _fwd.x * blinkDist;
+          this.playerPos.z += _fwd.z * blinkDist;
+          this.playerPos.y = Math.max(this.playerPos.y, resolvePlayerCollisionsForMap(this.currentMapId, this.playerPos));
+        }
+        this.playerVel.x = _fwd.x * 12;
+        this.playerVel.z = _fwd.z * 12;
+        this.spawnRing(this.playerPos.x, this.playerPos.y, this.playerPos.z, def.tracerColor, 3.8, 0.4);
+      } else if (def.movementKind === 'impulse' || def.movementKind === 'repulsor') {
+        // Launch player opposite their aim direction (classic rocket-jump!)
+        this.playerVel.x = -_fwd.x * (mPower * 0.92);
+        this.playerVel.y = Math.max(10.5, -_fwd.y * mPower + 6.5);
+        this.playerVel.z = -_fwd.z * (mPower * 0.92);
+        this.onGround = false;
+        this.spawnRing(hx, hy, hz, def.tracerColor, splashRadius * 1.1, 0.42);
+      }
+
+      this.spawnTracer(_v1.x, _v1.y, _v1.z, hx, hy, hz, def.tracerColor, 1.6);
+      this.spawnBurst(hx, hy, hz, def.tracerColor, 10, 8);
+      this.send({
+        type: 'shoot',
+        weaponId: w.id,
+        ox: _v1.x,
+        oy: _v1.y,
+        oz: _v1.z,
+        dx: _fwd.x,
+        dy: _fwd.y,
+        dz: _fwd.z,
+        hitX: hx,
+        hitY: hy,
+        hitZ: hz,
+        damage: baseDmg,
+        splashRadius,
+      });
+
+      if (w.ammo <= 0) this.startReload();
+      this.emitHud(true);
+      return;
+    }
 
     for (let p = 0; p < totalPellets; p++) {
       _euler.set(
@@ -1103,11 +1222,11 @@ export class IronMesaEngine {
       );
       _fwd.set(0, 0, -1).applyEuler(_euler).normalize();
       this.raycaster.set(camPos, _fwd);
-      this.raycaster.far = def.range;
+      this.raycaster.far = rangeTotal;
 
       // Intersect statics & dynamics
       const staticHits = this.raycaster.intersectObjects(this.shootableStatics, false);
-      const maxDist = staticHits.length > 0 ? staticHits[0].distance : def.range;
+      const maxDist = staticHits.length > 0 ? staticHits[0].distance : rangeTotal;
       const dynHits = this.raycaster.intersectObjects(this.dynamicHitboxes, false);
 
       let hitPointX = camPos.x + _fwd.x * maxDist;
@@ -1133,7 +1252,24 @@ export class IronMesaEngine {
         hitPointY = hit.point.y;
         hitPointZ = hit.point.z;
 
-        const finalDmg = headshot ? Math.round(dmg * headMult) : dmg;
+        let dmgMult = firstShotMult;
+        if (headshot) dmgMult *= headMult;
+        if (critChance > 0 && Math.random() < critChance) dmgMult *= critMult;
+        if (entityKind === 'bot') dmgMult *= 1 + (this.upgrades.armor_shred || 0) * 0.15;
+        if (hit.distance < 15) dmgMult *= 1 + (this.upgrades.close_quarters || 0) * 0.2;
+        if (hit.distance > 25) dmgMult *= 1 + (this.upgrades.longshot || 0) * 0.22;
+
+        // Executioner: bonus damage to low-HP enemies (<40%)
+        const execStacks = this.upgrades.executioner || 0;
+        if (execStacks > 0) {
+          const targetHpRatio =
+            entityKind === 'bot'
+              ? (this.bots.get(entityId)?.data.hp ?? 1) / Math.max(1, this.bots.get(entityId)?.data.maxHp ?? 1)
+              : (this.remotePlayers.get(entityId)?.data.hp ?? 1) / Math.max(1, this.remotePlayers.get(entityId)?.data.maxHp ?? 1);
+          if (targetHpRatio < 0.4) dmgMult *= 1 + execStacks * 0.25;
+        }
+
+        const finalDmg = Math.round(baseDmg * dmgMult);
         this.send({
           type: 'shoot',
           weaponId: w.id,
@@ -1172,7 +1308,7 @@ export class IronMesaEngine {
           hitX: hitPointX,
           hitY: hitPointY,
           hitZ: hitPointZ,
-          damage: dmg,
+          damage: Math.round(baseDmg * firstShotMult),
           splashRadius: p === 0 ? splashRadius : 0,
         });
         this.spawnBurst(hitPointX, hitPointY, hitPointZ, 0xe8d0a8, 4, 4.2);
@@ -1185,14 +1321,14 @@ export class IronMesaEngine {
         hitPointX,
         hitPointY,
         hitPointZ,
-        RARITY_CONFIG[w.rarity].num || def.tracerColor,
-        w.id === 'railgun' ? 2.1 : 1.0,
+        def.tracerColor || RARITY_CONFIG[w.rarity].num,
+        w.id === 'railgun' || w.id === 'heavy_sniper' || w.id === 'laser_rifle' ? 2.1 : 1.0,
       );
 
       if (splashRadius > 0.5 && p === 0) {
         soundEngine.explosion();
-        this.spawnRing(hitPointX, hitPointY, hitPointZ, 0xf97316, splashRadius * 1.4, 0.45);
-        this.spawnBurst(hitPointX, hitPointY, hitPointZ, 0xf97316, 16, 10);
+        this.spawnRing(hitPointX, hitPointY, hitPointZ, def.tracerColor || 0xf97316, splashRadius * 1.35, 0.45);
+        this.spawnBurst(hitPointX, hitPointY, hitPointZ, def.tracerColor || 0xf97316, 16, 10);
       }
     }
 
@@ -1235,9 +1371,17 @@ export class IronMesaEngine {
   private onKeyDown = (e: KeyboardEvent) => {
     if (['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName)) return;
     if (e.code === 'Space' || e.code === 'Tab') e.preventDefault();
+    const isRepeat = this.keys.has(e.code);
     this.keys.add(e.code);
 
     if (this.phase !== 'playing') return;
+
+    if (e.code === 'Space' && !isRepeat && !this.onGround && this.alive && this.airJumpsRemaining > 0) {
+      const jumpMult = 1 + (this.upgrades.jump_boost || 0) * 0.18;
+      this.playerVel.y = 8.4 * jumpMult;
+      this.airJumpsRemaining -= 1;
+      this.spawnRing(this.playerPos.x, this.playerPos.y, this.playerPos.z, 0x38bdf8, 2.2, 0.3);
+    }
 
     if (e.code === 'KeyR') this.startReload();
     else if (e.code === 'KeyE') this.tryOpenChest();
@@ -1474,8 +1618,11 @@ export class IronMesaEngine {
 
     // Compute world velocity
     const speedStacks = this.upgrades.speed || 0;
-    const baseSpeed = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') ? 13.8 : 9.8;
-    const moveSpeed = baseSpeed * (1 + speedStacks * 0.12);
+    const slingStacks = this.upgrades.quick_swap || 0;
+    const sprintStacks = this.upgrades.sprint_boost || 0;
+    const sprinting = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+    const baseSpeed = sprinting ? 13.8 * (1 + sprintStacks * 0.15) : 9.8;
+    const moveSpeed = baseSpeed * (1 + speedStacks * 0.12 + slingStacks * 0.12);
 
     _fwd.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     _right.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
@@ -1484,16 +1631,19 @@ export class IronMesaEngine {
       _v1.addScaledVector(_fwd, iz).addScaledVector(_right, ix).normalize().multiplyScalar(moveSpeed);
     }
 
-    const accel = this.onGround ? 14 : 6;
+    const airCtrlMult = 1 + (this.upgrades.air_control || 0) * 0.4;
+    const accel = this.onGround ? 14 : 6 * airCtrlMult;
     this.playerVel.x = THREE.MathUtils.damp(this.playerVel.x, _v1.x, accel, dt);
     this.playerVel.z = THREE.MathUtils.damp(this.playerVel.z, _v1.z, accel, dt);
 
-    // Jump & gravity
+    // Jump & gravity (with Spring Servos, Feather Frame, and Air Thruster double jump!)
+    const jumpMult = 1 + (this.upgrades.jump_boost || 0) * 0.18;
+    const gravMult = Math.max(0.45, 1 - (this.upgrades.low_grav || 0) * 0.15);
     if (this.keys.has('Space') && this.onGround && this.alive) {
-      this.playerVel.y = 8.4;
+      this.playerVel.y = 8.4 * jumpMult;
       this.onGround = false;
     }
-    this.playerVel.y -= 22.0 * dt;
+    this.playerVel.y -= 22.0 * gravMult * dt;
 
     this.playerPos.x += this.playerVel.x * dt;
     this.playerPos.z += this.playerVel.z * dt;
@@ -1504,6 +1654,7 @@ export class IronMesaEngine {
       this.playerPos.y = floorY;
       this.playerVel.y = 0;
       this.onGround = true;
+      this.airJumpsRemaining = this.upgrades.double_jump || 0;
     }
 
     // Blend between 1st-person and 3rd-person emote camera!
@@ -1827,9 +1978,7 @@ export class IronMesaEngine {
     const snap = this.lastSnapshot;
     const near = this.phase === 'playing' ? this.findNearbyChest() : null;
     const curW = this.inventory[this.activeSlot] || buildWeaponInstance('carbine', 'common');
-    const magStacks = this.upgrades.mag || 0;
-    const reloadStacks = this.upgrades.reload || 0;
-    const maxReload = curW.reloadTime / (1 + magStacks * 0.12 + reloadStacks * 0.22);
+    const maxReload = this.getReloadDuration(curW);
 
     this.onHudUpdate({
       phase: this.phase,

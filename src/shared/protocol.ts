@@ -12,7 +12,7 @@ export {
 
 export type GameMode = 'coop' | 'ffa';
 
-export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
+export type Rarity = 'common' | 'rare' | 'epic' | 'legendary' | 'mythic';
 
 export type WeaponId =
   | 'carbine'
@@ -28,7 +28,41 @@ export type WeaponId =
   | 'plasma'
   | 'minigun'
   | 'crossbow'
-  | 'flak';
+  | 'flak'
+  // 6 Movement Items
+  | 'grapple'
+  | 'shock_bow'
+  | 'jet_pack'
+  | 'blink_blade'
+  | 'bounce_pad'
+  | 'repulsor'
+  // 24 New Weapons
+  | 'deagle'
+  | 'dual_smg'
+  | 'revolver'
+  | 'marksman'
+  | 'bullpup'
+  | 'battle_rifle'
+  | 'ak_rifle'
+  | 'silenced_smg'
+  | 'flechette'
+  | 'double_barrel'
+  | 'sawed_off'
+  | 'heavy_sniper'
+  | 'bolt_sniper'
+  | 'laser_rifle'
+  | 'ion_cannon'
+  | 'tesla'
+  | 'cryo_rifle'
+  | 'plasma_pistol'
+  | 'acid_sprayer'
+  | 'gatling_laser'
+  | 'grenade_pistol'
+  | 'rpg'
+  | 'cluster_launcher'
+  | 'harpoon';
+
+export type MovementKind = 'grapple' | 'impulse' | 'jet' | 'blink' | 'bounce' | 'repulsor';
 
 export type UpgradeId =
   | 'damage'
@@ -46,7 +80,51 @@ export type UpgradeId =
   | 'steady'
   | 'vitality'
   | 'scavenger'
-  | 'multishot';
+  | 'multishot'
+  // 10 Offense / Damage
+  | 'crit_chance'
+  | 'crit_dmg'
+  | 'armor_shred'
+  | 'executioner'
+  | 'first_shot'
+  | 'close_quarters'
+  | 'longshot'
+  | 'blast_radius'
+  | 'chain_dmg'
+  | 'range_boost'
+  // 10 Fire Rate / Handling / Ammo
+  | 'tight_spread'
+  | 'no_bloom'
+  | 'quick_swap'
+  | 'ammo_refund'
+  | 'kill_reload'
+  | 'auto_trigger'
+  | 'high_vel'
+  | 'extended_mag'
+  | 'twin_barrel'
+  | 'quick_hands'
+  // 10 Defense / Survivability / Regen
+  | 'shield_regen'
+  | 'shield_delay'
+  | 'hp_regen'
+  | 'armor_regen'
+  | 'kill_shield'
+  | 'thorns'
+  | 'evasion'
+  | 'heavy_plate'
+  | 'blast_resist'
+  | 'second_wind'
+  // 10 Movement / Mobility / Utility
+  | 'jump_boost'
+  | 'sprint_boost'
+  | 'double_jump'
+  | 'air_control'
+  | 'low_grav'
+  | 'move_cooldown'
+  | 'luck'
+  | 'magnet'
+  | 'score_boost'
+  | 'titan_core';
 
 export type EmoteId = 'wave' | 'salute' | 'dance' | 'flex' | 'gg' | 'taunt';
 
@@ -107,12 +185,26 @@ export const RARITY_CONFIG: Record<Rarity, RarityConfig> = {
     magMult: 1.6,
     tier: 4,
   },
+  mythic: {
+    id: 'mythic',
+    label: 'Mythic',
+    hex: '#f43f5e',
+    num: 0xf43f5e,
+    weight: 3,
+    damageMult: 2.35,
+    fireRateMult: 1.54,
+    magMult: 1.85,
+    tier: 5,
+  },
 };
 
 export interface WeaponDef {
   id: WeaponId;
   name: string;
   shortDesc: string;
+  category?: 'weapon' | 'movement';
+  movementKind?: MovementKind;
+  movementPower?: number;
   baseDamage: number;
   fireInterval: number; // seconds
   magSize: number;
@@ -381,6 +473,566 @@ export const WEAPON_DEFS: Record<WeaponId, WeaponDef> = {
     tracerColor: 0xc084fc,
     accentHex: '#a855f7',
   },
+  // ---- 6 Movement Items ----
+  grapple: {
+    id: 'grapple',
+    name: 'Grapple Hook',
+    shortDesc: 'Movement · Pulls to target wall',
+    category: 'movement',
+    movementKind: 'grapple',
+    movementPower: 34,
+    baseDamage: 18,
+    fireInterval: 0.85,
+    magSize: 6,
+    reloadTime: 1.6,
+    pellets: 1,
+    spread: 0.002,
+    range: 52,
+    projectileSpeed: 280,
+    splashRadius: 0,
+    auto: false,
+    recoilKick: 0.02,
+    tracerColor: 0x38bdf8,
+    accentHex: '#06b6d4',
+  },
+  shock_bow: {
+    id: 'shock_bow',
+    name: 'Shockwave Launcher',
+    shortDesc: 'Movement · Impulse rocket jump',
+    category: 'movement',
+    movementKind: 'impulse',
+    movementPower: 22,
+    baseDamage: 30,
+    fireInterval: 0.9,
+    magSize: 5,
+    reloadTime: 1.7,
+    pellets: 1,
+    spread: 0.008,
+    range: 42,
+    projectileSpeed: 140,
+    splashRadius: 5.2,
+    auto: false,
+    recoilKick: 0.045,
+    tracerColor: 0x38bdf8,
+    accentHex: '#0ea5e9',
+  },
+  jet_pack: {
+    id: 'jet_pack',
+    name: 'Thruster Booster',
+    shortDesc: 'Movement · Upward jet burst',
+    category: 'movement',
+    movementKind: 'jet',
+    movementPower: 18,
+    baseDamage: 14,
+    fireInterval: 0.55,
+    magSize: 8,
+    reloadTime: 1.5,
+    pellets: 1,
+    spread: 0.02,
+    range: 28,
+    projectileSpeed: 180,
+    splashRadius: 2.2,
+    auto: true,
+    recoilKick: 0.015,
+    tracerColor: 0xf97316,
+    accentHex: '#f97316',
+  },
+  blink_blade: {
+    id: 'blink_blade',
+    name: 'Phase Dash',
+    shortDesc: 'Movement · Instant blink forward',
+    category: 'movement',
+    movementKind: 'blink',
+    movementPower: 13,
+    baseDamage: 48,
+    fireInterval: 0.78,
+    magSize: 4,
+    reloadTime: 1.65,
+    pellets: 1,
+    spread: 0.002,
+    range: 22,
+    projectileSpeed: 320,
+    splashRadius: 0,
+    auto: false,
+    recoilKick: 0.012,
+    tracerColor: 0xa855f7,
+    accentHex: '#a855f7',
+  },
+  bounce_pad: {
+    id: 'bounce_pad',
+    name: 'Launch Pad Gun',
+    shortDesc: 'Movement · Kinetic super-jump',
+    category: 'movement',
+    movementKind: 'bounce',
+    movementPower: 20,
+    baseDamage: 16,
+    fireInterval: 0.95,
+    magSize: 5,
+    reloadTime: 1.6,
+    pellets: 1,
+    spread: 0.006,
+    range: 38,
+    projectileSpeed: 170,
+    splashRadius: 3.4,
+    auto: false,
+    recoilKick: 0.024,
+    tracerColor: 0x4ade80,
+    accentHex: '#22c55e',
+  },
+  repulsor: {
+    id: 'repulsor',
+    name: 'Gravity Repulsor',
+    shortDesc: 'Movement · Recoil blast & push',
+    category: 'movement',
+    movementKind: 'repulsor',
+    movementPower: 24,
+    baseDamage: 42,
+    fireInterval: 0.88,
+    magSize: 5,
+    reloadTime: 1.75,
+    pellets: 1,
+    spread: 0.01,
+    range: 54,
+    projectileSpeed: 160,
+    splashRadius: 5.8,
+    auto: false,
+    recoilKick: 0.055,
+    tracerColor: 0x22d3ee,
+    accentHex: '#0891b2',
+  },
+  // ---- 24 New Weapons ----
+  deagle: {
+    id: 'deagle',
+    name: 'Desert Fang .50',
+    shortDesc: 'Heavy magnum hand cannon',
+    baseDamage: 58,
+    fireInterval: 0.42,
+    magSize: 7,
+    reloadTime: 1.25,
+    pellets: 1,
+    spread: 0.006,
+    range: 135,
+    projectileSpeed: 260,
+    splashRadius: 0,
+    auto: false,
+    recoilKick: 0.052,
+    tracerColor: 0xfef08a,
+    accentHex: '#eab308',
+  },
+  dual_smg: {
+    id: 'dual_smg',
+    name: 'Twin Hornets',
+    shortDesc: 'Akimbo blistering spray SMGs',
+    baseDamage: 11,
+    fireInterval: 0.058,
+    magSize: 64,
+    reloadTime: 1.55,
+    pellets: 2,
+    spread: 0.064,
+    range: 72,
+    projectileSpeed: 175,
+    splashRadius: 0,
+    auto: true,
+    recoilKick: 0.016,
+    tracerColor: 0xfde047,
+    accentHex: '#f59e0b',
+  },
+  revolver: {
+    id: 'revolver',
+    name: 'Iron Judge',
+    shortDesc: 'High-crit 6-round revolver',
+    baseDamage: 52,
+    fireInterval: 0.36,
+    magSize: 6,
+    reloadTime: 1.35,
+    pellets: 1,
+    spread: 0.005,
+    range: 120,
+    projectileSpeed: 250,
+    splashRadius: 0,
+    auto: false,
+    recoilKick: 0.048,
+    tracerColor: 0xfdba74,
+    accentHex: '#ea580c',
+  },
+  marksman: {
+    id: 'marksman',
+    name: 'Valkyrie Scout',
+    shortDesc: 'Fast semi-auto scout DMR',
+    baseDamage: 48,
+    fireInterval: 0.3,
+    magSize: 16,
+    reloadTime: 1.45,
+    pellets: 1,
+    spread: 0.004,
+    range: 180,
+    projectileSpeed: 290,
+    splashRadius: 0,
+    auto: false,
+    recoilKick: 0.032,
+    tracerColor: 0xbae6fd,
+    accentHex: '#0284c7',
+  },
+  bullpup: {
+    id: 'bullpup',
+    name: 'Specter Bullpup',
+    shortDesc: 'Low-recoil compact AR',
+    baseDamage: 22,
+    fireInterval: 0.125,
+    magSize: 32,
+    reloadTime: 1.25,
+    pellets: 1,
+    spread: 0.01,
+    range: 138,
+    projectileSpeed: 220,
+    splashRadius: 0,
+    auto: true,
+    recoilKick: 0.014,
+    tracerColor: 0x86efac,
+    accentHex: '#16a34a',
+  },
+  battle_rifle: {
+    id: 'battle_rifle',
+    name: 'Hammer BR',
+    shortDesc: 'Heavy high-caliber rifle',
+    baseDamage: 38,
+    fireInterval: 0.24,
+    magSize: 20,
+    reloadTime: 1.5,
+    pellets: 1,
+    spread: 0.012,
+    range: 155,
+    projectileSpeed: 245,
+    splashRadius: 0,
+    auto: true,
+    recoilKick: 0.032,
+    tracerColor: 0xfed7aa,
+    accentHex: '#c2410c',
+  },
+  ak_rifle: {
+    id: 'ak_rifle',
+    name: 'Nomad 762',
+    shortDesc: 'Punchy tactical assault rifle',
+    baseDamage: 30,
+    fireInterval: 0.175,
+    magSize: 30,
+    reloadTime: 1.45,
+    pellets: 1,
+    spread: 0.02,
+    range: 140,
+    projectileSpeed: 215,
+    splashRadius: 0,
+    auto: true,
+    recoilKick: 0.028,
+    tracerColor: 0xfca5a5,
+    accentHex: '#dc2626',
+  },
+  silenced_smg: {
+    id: 'silenced_smg',
+    name: 'Wraith Suppressed',
+    shortDesc: 'Tight-spread stealth SMG',
+    baseDamage: 16,
+    fireInterval: 0.08,
+    magSize: 36,
+    reloadTime: 1.08,
+    pellets: 1,
+    spread: 0.014,
+    range: 108,
+    projectileSpeed: 200,
+    splashRadius: 0,
+    auto: true,
+    recoilKick: 0.01,
+    tracerColor: 0xcbd5e1,
+    accentHex: '#64748b',
+  },
+  flechette: {
+    id: 'flechette',
+    name: 'Needle Shotgun',
+    shortDesc: 'Long-range tight flechettes',
+    baseDamage: 15,
+    fireInterval: 0.56,
+    magSize: 10,
+    reloadTime: 1.45,
+    pellets: 6,
+    spread: 0.04,
+    range: 72,
+    projectileSpeed: 215,
+    splashRadius: 0,
+    auto: false,
+    recoilKick: 0.046,
+    tracerColor: 0x67e8f9,
+    accentHex: '#06b6d4',
+  },
+  double_barrel: {
+    id: 'double_barrel',
+    name: 'Outlaw Coach',
+    shortDesc: 'Devastating 14-pellet blast',
+    baseDamage: 14,
+    fireInterval: 0.32,
+    magSize: 2,
+    reloadTime: 1.25,
+    pellets: 14,
+    spread: 0.115,
+    range: 34,
+    projectileSpeed: 150,
+    splashRadius: 0,
+    auto: false,
+    recoilKick: 0.088,
+    tracerColor: 0xfb923c,
+    accentHex: '#9a3412',
+  },
+  sawed_off: {
+    id: 'sawed_off',
+    name: 'Trench Sweeper',
+    shortDesc: 'Wide close-quarters scatter',
+    baseDamage: 11,
+    fireInterval: 0.44,
+    magSize: 6,
+    reloadTime: 1.35,
+    pellets: 10,
+    spread: 0.135,
+    range: 30,
+    projectileSpeed: 140,
+    splashRadius: 0,
+    auto: false,
+    recoilKick: 0.072,
+    tracerColor: 0xfdba74,
+    accentHex: '#ea580c',
+  },
+  heavy_sniper: {
+    id: 'heavy_sniper',
+    name: 'Titan Anti-Mat',
+    shortDesc: 'Extreme .50 cal rail sniper',
+    baseDamage: 165,
+    fireInterval: 1.25,
+    magSize: 4,
+    reloadTime: 2.05,
+    pellets: 1,
+    spread: 0.0008,
+    range: 250,
+    projectileSpeed: 380,
+    splashRadius: 0,
+    auto: false,
+    recoilKick: 0.095,
+    tracerColor: 0xfef08a,
+    accentHex: '#ca8a04',
+  },
+  bolt_sniper: {
+    id: 'bolt_sniper',
+    name: 'Stalker Bolt',
+    shortDesc: 'Crisp bolt-action precision',
+    baseDamage: 128,
+    fireInterval: 0.98,
+    magSize: 5,
+    reloadTime: 1.65,
+    pellets: 1,
+    spread: 0.001,
+    range: 230,
+    projectileSpeed: 350,
+    splashRadius: 0,
+    auto: false,
+    recoilKick: 0.078,
+    tracerColor: 0xe0f2fe,
+    accentHex: '#38bdf8',
+  },
+  laser_rifle: {
+    id: 'laser_rifle',
+    name: 'Prism Beam',
+    shortDesc: 'Zero-spread energy rifle',
+    baseDamage: 26,
+    fireInterval: 0.16,
+    magSize: 30,
+    reloadTime: 1.3,
+    pellets: 1,
+    spread: 0.001,
+    range: 195,
+    projectileSpeed: 400,
+    splashRadius: 0,
+    auto: true,
+    recoilKick: 0.008,
+    tracerColor: 0xf472b6,
+    accentHex: '#ec4899',
+  },
+  ion_cannon: {
+    id: 'ion_cannon',
+    name: 'Ion Disintegrator',
+    shortDesc: 'Heavy plasma splash cannon',
+    baseDamage: 92,
+    fireInterval: 0.85,
+    magSize: 6,
+    reloadTime: 1.85,
+    pellets: 1,
+    spread: 0.008,
+    range: 145,
+    projectileSpeed: 150,
+    splashRadius: 5.4,
+    auto: false,
+    recoilKick: 0.058,
+    tracerColor: 0x38bdf8,
+    accentHex: '#0284c7',
+  },
+  tesla: {
+    id: 'tesla',
+    name: 'Storm Coil',
+    shortDesc: 'Rapid arc-lightning carbine',
+    baseDamage: 20,
+    fireInterval: 0.115,
+    magSize: 38,
+    reloadTime: 1.35,
+    pellets: 1,
+    spread: 0.022,
+    range: 95,
+    projectileSpeed: 280,
+    splashRadius: 1.8,
+    auto: true,
+    recoilKick: 0.014,
+    tracerColor: 0x93c5fd,
+    accentHex: '#3b82f6',
+  },
+  cryo_rifle: {
+    id: 'cryo_rifle',
+    name: 'Glacier Lance',
+    shortDesc: 'Chilled precision burst rifle',
+    baseDamage: 21,
+    fireInterval: 0.3,
+    magSize: 16,
+    reloadTime: 1.32,
+    pellets: 3,
+    spread: 0.012,
+    range: 150,
+    projectileSpeed: 250,
+    splashRadius: 0,
+    auto: true,
+    recoilKick: 0.022,
+    tracerColor: 0xbae6fd,
+    accentHex: '#38bdf8',
+  },
+  plasma_pistol: {
+    id: 'plasma_pistol',
+    name: 'Nova Sidearm',
+    shortDesc: 'Compact splash energy pistol',
+    baseDamage: 30,
+    fireInterval: 0.25,
+    magSize: 16,
+    reloadTime: 1.1,
+    pellets: 1,
+    spread: 0.012,
+    range: 105,
+    projectileSpeed: 175,
+    splashRadius: 2.2,
+    auto: false,
+    recoilKick: 0.022,
+    tracerColor: 0xc084fc,
+    accentHex: '#9333ea',
+  },
+  acid_sprayer: {
+    id: 'acid_sprayer',
+    name: 'Venom Repeater',
+    shortDesc: 'Fast corrosive splash rifle',
+    baseDamage: 17,
+    fireInterval: 0.135,
+    magSize: 34,
+    reloadTime: 1.4,
+    pellets: 1,
+    spread: 0.026,
+    range: 92,
+    projectileSpeed: 155,
+    splashRadius: 2.4,
+    auto: true,
+    recoilKick: 0.016,
+    tracerColor: 0x4ade80,
+    accentHex: '#16a34a',
+  },
+  gatling_laser: {
+    id: 'gatling_laser',
+    name: 'Helix Beam',
+    shortDesc: 'Blistering rotary laser gun',
+    baseDamage: 13,
+    fireInterval: 0.056,
+    magSize: 100,
+    reloadTime: 2.2,
+    pellets: 1,
+    spread: 0.024,
+    range: 135,
+    projectileSpeed: 360,
+    splashRadius: 0,
+    auto: true,
+    recoilKick: 0.01,
+    tracerColor: 0xfb7185,
+    accentHex: '#e11d48',
+  },
+  grenade_pistol: {
+    id: 'grenade_pistol',
+    name: 'Thumper Pocket',
+    shortDesc: 'Compact explosive sidearm',
+    baseDamage: 62,
+    fireInterval: 0.68,
+    magSize: 4,
+    reloadTime: 1.45,
+    pellets: 1,
+    spread: 0.018,
+    range: 84,
+    projectileSpeed: 74,
+    splashRadius: 5.0,
+    auto: false,
+    recoilKick: 0.054,
+    tracerColor: 0xfb923c,
+    accentHex: '#f97316',
+  },
+  rpg: {
+    id: 'rpg',
+    name: 'Canyon RPG',
+    shortDesc: 'Massive blast rocket launcher',
+    baseDamage: 125,
+    fireInterval: 1.15,
+    magSize: 2,
+    reloadTime: 2.15,
+    pellets: 1,
+    spread: 0.01,
+    range: 150,
+    projectileSpeed: 88,
+    splashRadius: 8.0,
+    auto: false,
+    recoilKick: 0.09,
+    tracerColor: 0xef4444,
+    accentHex: '#dc2626',
+  },
+  cluster_launcher: {
+    id: 'cluster_launcher',
+    name: 'Hydra Cluster',
+    shortDesc: 'Triple explosive airburst',
+    baseDamage: 38,
+    fireInterval: 0.92,
+    magSize: 5,
+    reloadTime: 1.9,
+    pellets: 3,
+    spread: 0.075,
+    range: 105,
+    projectileSpeed: 78,
+    splashRadius: 4.5,
+    auto: false,
+    recoilKick: 0.068,
+    tracerColor: 0xf59e0b,
+    accentHex: '#d97706',
+  },
+  harpoon: {
+    id: 'harpoon',
+    name: 'Leviathan Spike',
+    shortDesc: 'Heavy piercing steel lance',
+    baseDamage: 108,
+    fireInterval: 0.74,
+    magSize: 6,
+    reloadTime: 1.45,
+    pellets: 1,
+    spread: 0.003,
+    range: 160,
+    projectileSpeed: 270,
+    splashRadius: 0,
+    auto: false,
+    recoilKick: 0.044,
+    tracerColor: 0xe2e8f0,
+    accentHex: '#94a3b8',
+  },
 };
 
 export interface WeaponInstance {
@@ -432,6 +1084,50 @@ export const UPGRADE_DEFS: Record<UpgradeId, UpgradeDef> = {
   vitality: { id: 'vitality', name: 'Exo-Frame', shortStat: '+30 Max HP & Heal', maxStacks: 4 },
   scavenger: { id: 'scavenger', name: 'Ammo Forge', shortStat: '+8 Armor on Kill', maxStacks: 4 },
   multishot: { id: 'multishot', name: 'Split Chamber', shortStat: '+1 Projectile', maxStacks: 2 },
+  // 10 Offense / Damage
+  crit_chance: { id: 'crit_chance', name: 'Eagle Optics', shortStat: '+10% Crit Chance', maxStacks: 5 },
+  crit_dmg: { id: 'crit_dmg', name: 'Hollow Points', shortStat: '+30% Crit Damage', maxStacks: 4 },
+  armor_shred: { id: 'armor_shred', name: 'Sabot Tips', shortStat: '+15% Bot Damage', maxStacks: 4 },
+  executioner: { id: 'executioner', name: 'Finisher Core', shortStat: '+25% Dmg Low HP', maxStacks: 4 },
+  first_shot: { id: 'first_shot', name: 'Alpha Chamber', shortStat: '+35% First Shot', maxStacks: 3 },
+  close_quarters: { id: 'close_quarters', name: 'CQB Choke', shortStat: '+20% Dmg <15m', maxStacks: 4 },
+  longshot: { id: 'longshot', name: 'Ballistic Comp', shortStat: '+22% Dmg >25m', maxStacks: 4 },
+  blast_radius: { id: 'blast_radius', name: 'Shrapnel Jacket', shortStat: '+25% Splash Area', maxStacks: 4 },
+  chain_dmg: { id: 'chain_dmg', name: 'Overload Rounds', shortStat: '+12% Heavy Dmg', maxStacks: 5 },
+  range_boost: { id: 'range_boost', name: 'Rifled Bore', shortStat: '+20% Range', maxStacks: 4 },
+  // 10 Fire Rate / Handling / Ammo
+  tight_spread: { id: 'tight_spread', name: 'Choke Tube', shortStat: '-20% Spread', maxStacks: 4 },
+  no_bloom: { id: 'no_bloom', name: 'Recoil Buffer', shortStat: '-30% Bloom', maxStacks: 3 },
+  quick_swap: { id: 'quick_swap', name: 'Tactical Sling', shortStat: '+12% Move Speed', maxStacks: 3 },
+  ammo_refund: { id: 'ammo_refund', name: 'Smart Feed', shortStat: '20% Free Shot', maxStacks: 4 },
+  kill_reload: { id: 'kill_reload', name: 'Blitz Mag', shortStat: 'Refill Mag on Kill', maxStacks: 1 },
+  auto_trigger: { id: 'auto_trigger', name: 'Hair Trigger', shortStat: '+10% Fire Rate', maxStacks: 5 },
+  high_vel: { id: 'high_vel', name: 'Mag-Rail Coil', shortStat: '+8% Dmg -10% Recoil', maxStacks: 4 },
+  extended_mag: { id: 'extended_mag', name: 'Belt Extension', shortStat: '+20% Mag Size', maxStacks: 5 },
+  twin_barrel: { id: 'twin_barrel', name: 'Split Bolt', shortStat: '+12% Extra Pellet', maxStacks: 4 },
+  quick_hands: { id: 'quick_hands', name: 'Speed Loader', shortStat: '+18% Reload Speed', maxStacks: 4 },
+  // 10 Defense / Survivability / Regen
+  shield_regen: { id: 'shield_regen', name: 'Capacitor Bank', shortStat: '+35% Shield Regen', maxStacks: 4 },
+  shield_delay: { id: 'shield_delay', name: 'Fast Reboot', shortStat: '-0.6s Shield Delay', maxStacks: 4 },
+  hp_regen: { id: 'hp_regen', name: 'Nano Mend', shortStat: '+3 HP/s Regen', maxStacks: 4 },
+  armor_regen: { id: 'armor_regen', name: 'Self-Seal Plates', shortStat: '+2 Armor/s Regen', maxStacks: 4 },
+  kill_shield: { id: 'kill_shield', name: 'Aegis Leech', shortStat: '+18 Shield on Kill', maxStacks: 4 },
+  thorns: { id: 'thorns', name: 'Reactive Spikes', shortStat: 'Reflect 25% Dmg', maxStacks: 3 },
+  evasion: { id: 'evasion', name: 'Phase Weave', shortStat: '8% Dodge Chance', maxStacks: 4 },
+  heavy_plate: { id: 'heavy_plate', name: 'Kevlar Liner', shortStat: '+25 Armor +20 HP', maxStacks: 5 },
+  blast_resist: { id: 'blast_resist', name: 'Flak Vest', shortStat: '+10% Bot Resist', maxStacks: 4 },
+  second_wind: { id: 'second_wind', name: 'Adrenaline Core', shortStat: 'Fast Respawn +25 Arm', maxStacks: 3 },
+  // 10 Movement / Mobility / Utility
+  jump_boost: { id: 'jump_boost', name: 'Spring Servos', shortStat: '+18% Jump Height', maxStacks: 4 },
+  sprint_boost: { id: 'sprint_boost', name: 'Turbo Stride', shortStat: '+15% Sprint Speed', maxStacks: 4 },
+  double_jump: { id: 'double_jump', name: 'Air Thruster', shortStat: '+1 Mid-Air Jump', maxStacks: 3 },
+  air_control: { id: 'air_control', name: 'Thruster Vanes', shortStat: '+40% Air Control', maxStacks: 3 },
+  low_grav: { id: 'low_grav', name: 'Feather Frame', shortStat: '-15% Gravity', maxStacks: 3 },
+  move_cooldown: { id: 'move_cooldown', name: 'Overdrive Cells', shortStat: '+22% Gear Cooldown', maxStacks: 4 },
+  luck: { id: 'luck', name: 'Loot Scanner', shortStat: '+25% Chest Luck', maxStacks: 4 },
+  magnet: { id: 'magnet', name: 'Beacon Link', shortStat: '+2m Chest Reach', maxStacks: 3 },
+  score_boost: { id: 'score_boost', name: 'Bounty Chip', shortStat: '+25% Kill Score', maxStacks: 4 },
+  titan_core: { id: 'titan_core', name: 'Apex Frame', shortStat: '+20 HP/Shld/Armor', maxStacks: 3 },
 };
 
 export function computeArmorMitigation(
@@ -705,12 +1401,13 @@ export interface LootRoll {
 }
 
 export function rollRarity(luckBonus = 0): Rarity {
-  const entries: Rarity[] = ['common', 'rare', 'epic', 'legendary'];
+  const entries: Rarity[] = ['common', 'rare', 'epic', 'legendary', 'mythic'];
   const weights = entries.map((r) => {
     let w = RARITY_CONFIG[r].weight;
     if (r === 'rare') w += luckBonus * 8;
     if (r === 'epic') w += luckBonus * 10;
     if (r === 'legendary') w += luckBonus * 8;
+    if (r === 'mythic') w += luckBonus * 4;
     return w;
   });
   const total = weights.reduce((a, b) => a + b, 0);
@@ -722,13 +1419,18 @@ export function rollRarity(luckBonus = 0): Rarity {
   return 'common';
 }
 
-export function rollChestLoot(waveOrBonus = 0): LootRoll {
-  const rarity = rollRarity(Math.min(1.4, waveOrBonus * 0.18));
+export function rollChestLoot(waveOrBonus = 0, luckStacks = 0): LootRoll {
+  const rarity = rollRarity(Math.min(2.2, waveOrBonus * 0.18 + luckStacks * 0.25));
   const roll = Math.random();
-  if (roll < 0.46) {
+  if (roll < 0.48) {
     const allWeapons = Object.keys(WEAPON_DEFS) as WeaponId[];
-    const highTier: WeaponId[] = ['railgun', 'launcher', 'sniper', 'minigun', 'auto_shotgun', 'plasma', 'flak', 'crossbow'];
-    const pool = rarity === 'legendary' || rarity === 'epic' ? highTier : allWeapons;
+    const highTier: WeaponId[] = [
+      'railgun', 'launcher', 'sniper', 'minigun', 'auto_shotgun', 'plasma', 'flak', 'crossbow',
+      'heavy_sniper', 'bolt_sniper', 'rpg', 'cluster_launcher', 'ion_cannon', 'gatling_laser',
+      'laser_rifle', 'grapple', 'blink_blade', 'repulsor', 'shock_bow', 'double_barrel', 'harpoon',
+    ];
+    const pool =
+      rarity === 'mythic' || rarity === 'legendary' || rarity === 'epic' ? highTier : allWeapons;
     const weaponId = pool[Math.floor(Math.random() * pool.length)];
     const def = WEAPON_DEFS[weaponId];
     return {
@@ -741,7 +1443,15 @@ export function rollChestLoot(waveOrBonus = 0): LootRoll {
   }
   if (roll < 0.62) {
     const armorAmount =
-      rarity === 'legendary' ? 120 : rarity === 'epic' ? 85 : rarity === 'rare' ? 60 : 40;
+      rarity === 'mythic'
+        ? 160
+        : rarity === 'legendary'
+          ? 120
+          : rarity === 'epic'
+            ? 85
+            : rarity === 'rare'
+              ? 60
+              : 40;
     return {
       kind: 'armor',
       rarity,
