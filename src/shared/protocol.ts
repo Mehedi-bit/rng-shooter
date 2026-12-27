@@ -1419,8 +1419,8 @@ export function rollRarity(luckBonus = 0): Rarity {
   return 'common';
 }
 
-export function rollChestLoot(waveOrBonus = 0, luckStacks = 0): LootRoll {
-  const rarity = rollRarity(Math.min(2.2, waveOrBonus * 0.18 + luckStacks * 0.25));
+export function rollChestLoot(waveOrBonus = 0, luckStacks = 0, forcedRarity?: Rarity): LootRoll {
+  const rarity = forcedRarity || rollRarity(Math.min(2.2, waveOrBonus * 0.18 + luckStacks * 0.25));
   const roll = Math.random();
   if (roll < 0.48) {
     const allWeapons = Object.keys(WEAPON_DEFS) as WeaponId[];

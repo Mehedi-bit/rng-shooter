@@ -59,6 +59,7 @@ function formatClock(sec: number): string {
 const INITIAL_HUD: HudSnapshot = {
   phase: 'lobby',
   connected: false,
+  offline: false,
   roomCode: 'MESA',
   mode: 'coop',
   mapId: 'iron_mesa',
@@ -362,23 +363,29 @@ export default function App() {
 
               <div className="flex items-center gap-2">
                 <Users className="w-3.5 h-3.5 text-[#f59e0b]" />
-                <span className="font-mono-num text-[#f4f1ea]">
-                  {hud.playerCount}/{hud.maxPlayers}
-                </span>
-                <span className="text-[#64748b]">·</span>
-                <span className="font-mono-num text-[#cbd5e1]">{hud.roomCode}</span>
-                <button
-                  type="button"
-                  onClick={handleCopyInvite}
-                  title="Copy invite link"
-                  className="ml-0.5 p-1 rounded hover:bg-white/10 text-[#9aa3ae] hover:text-white transition-colors cursor-pointer"
-                >
-                  {copied ? (
-                    <Check className="w-3.5 h-3.5 text-emerald-400" />
-                  ) : (
-                    <Copy className="w-3.5 h-3.5" />
-                  )}
-                </button>
+                {hud.offline ? (
+                  <span className="text-[#cbd5e1] font-medium whitespace-nowrap">Solo</span>
+                ) : (
+                  <>
+                    <span className="font-mono-num text-[#f4f1ea]">
+                      {hud.playerCount}/{hud.maxPlayers}
+                    </span>
+                    <span className="text-[#64748b]">·</span>
+                    <span className="font-mono-num text-[#cbd5e1]">{hud.roomCode}</span>
+                    <button
+                      type="button"
+                      onClick={handleCopyInvite}
+                      title="Copy invite link"
+                      className="ml-0.5 p-1 rounded hover:bg-white/10 text-[#9aa3ae] hover:text-white transition-colors cursor-pointer"
+                    >
+                      {copied ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-400" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                  </>
+                )}
               </div>
 
               <div className="h-7 w-px bg-white/12" />

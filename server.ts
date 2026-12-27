@@ -1002,22 +1002,16 @@ async function bootstrap() {
         chest.lastOpenedBy = player.name;
         chest.lastOpenedAt = now;
 
-        const loot = rollChestLoot(room.wave, player.upgrades.luck || 0);
-        // Apply preview rarity bias for visual honesty
-        loot.rarity = chest.previewRarity;
+        const loot = rollChestLoot(room.wave, player.upgrades.luck || 0, chest.previewRarity);
         if (loot.kind === 'weapon' && loot.weaponId) {
-          loot.title = `${RARITY_CONFIG[loot.rarity].label} ${WEAPON_DEFS[loot.weaponId].name}`;
           player.weaponId = loot.weaponId;
           player.weaponRarity = loot.rarity;
         } else if (loot.kind === 'armor') {
-          const amount = loot.armorAmount || 50;
-          loot.title = `${RARITY_CONFIG[loot.rarity].label} Armor Kit`;
-          loot.subtitle = `+${amount} Armor & +20 HP`;
+          const amount = loot.armorAmount || 40;
           player.armor = Math.min(player.maxArmor, player.armor + amount);
           player.hp = Math.min(player.maxHp, player.hp + 20);
         } else if (loot.kind === 'upgrade' && loot.upgradeId) {
           const uDef = UPGRADE_DEFS[loot.upgradeId];
-          loot.subtitle = `${uDef.shortStat} · ${RARITY_CONFIG[loot.rarity].label} Mod`;
           const cur = player.upgrades[loot.upgradeId] || 0;
           player.upgrades[loot.upgradeId] = Math.min(uDef.maxStacks, cur + 1);
           if (loot.upgradeId === 'armor') {

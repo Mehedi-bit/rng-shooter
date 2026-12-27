@@ -31,6 +31,7 @@ import {
   resolvePlayerCollisionsForMap,
 } from './arena';
 import { soundEngine } from './audio';
+import { LocalRoomSim } from './localServer';
 import {
   animateCharacterRig,
   createCharacterRig,
@@ -57,6 +58,7 @@ const _euler = new THREE.Euler(0, 0, 0, 'YXZ');
 export interface HudSnapshot {
   phase: 'lobby' | 'playing' | 'paused';
   connected: boolean;
+  offline: boolean;
   roomCode: string;
   mode: GameMode;
   mapId: MapId;
@@ -181,9 +183,13 @@ export class IronMesaEngine {
   private hitmarkerLife = 0;
   private hitmarkerKilled = false;
 
-  // Network
+  // Network (with automatic client-side fallback for static hosts like Netlify)
   private ws: WebSocket | null = null;
+  private localSim: LocalRoomSim | null = null;
   private reconnectTimer = 0;
+  private wsFallbackTimer = 0;
+  private receivedWelcome = false;
+  private isOffline = false;
   private shouldStayConnected = false;
   private desiredRoom = 'MESA';
   private desiredName = 'Ranger';
@@ -587,6 +593,11 @@ export class IronMesaEngine {
       this.ws.close();
       this.ws = null;
     }
+    this.stopLocalSim();
+    clearTimeout(this.reconnectTimer);
+    clearTimeout(this.wsFallbackTimer);
+    this.receivedWelcome = false;
+    this.isOffline = false;
     this.openSocket();
     this.requestPointerLock();
     this.emitHud(true);
@@ -607,10 +618,16 @@ export class IronMesaEngine {
     if (document.pointerLockElement === this.renderer.domElement) {
       document.exitPointerLock();
     }
+    clearTimeout(this.reconnectTimer);
+    clearTimeout(this.wsFallbackTimer);
     if (this.ws) {
       this.ws.close();
       this.ws = null;
     }
+    this.stopLocalSim();
+    this.receivedWelcome = false;
+    this.isOffline = false;
+    this.errorMsg = null;
     for (const entry of this.remotePlayers.values()) this.scene.remove(entry.rig.group);
     this.remotePlayers.clear();
     for (const entry of this.bots.values()) this.scene.remove(entry.rig.group);
@@ -667,13 +684,64 @@ export class IronMesaEngine {
     return soundEngine.muted;
   }
 
-  // ---- WebSocket Multiplayer ----
+  // ---- WebSocket Multiplayer (with automatic Local Solo fallback) ----
+
+  private stopLocalSim() {
+    if (this.localSim) {
+      this.localSim.stop();
+      this.localSim = null;
+    }
+  }
+
+  private startLocalSimulation() {
+    if (this.destroyed || !this.shouldStayConnected || this.localSim) return;
+    clearTimeout(this.wsFallbackTimer);
+    clearTimeout(this.reconnectTimer);
+    if (this.ws) {
+      try {
+        this.ws.close();
+      } catch {
+        // ignore close errors
+      }
+      this.ws = null;
+    }
+    this.isOffline = true;
+    this.errorMsg = null;
+    const sim = new LocalRoomSim(
+      this.desiredName,
+      this.desiredRoom,
+      this.desiredMode,
+      this.desiredMapId,
+      (msg) => this.handleServerMessage(msg),
+    );
+    this.localSim = sim;
+    sim.start();
+    this.emitHud(true);
+  }
 
   private openSocket() {
+    if (this.localSim) return;
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const url = `${proto}//${window.location.host}/ws`;
-    const ws = new WebSocket(url);
+    let ws: WebSocket;
+    try {
+      ws = new WebSocket(url);
+    } catch {
+      this.startLocalSimulation();
+      return;
+    }
     this.ws = ws;
+
+    // If no WebSocket backend replies quickly (e.g. static hosting like Netlify),
+    // seamlessly run the full game simulation locally in the browser.
+    clearTimeout(this.wsFallbackTimer);
+    if (!this.receivedWelcome) {
+      this.wsFallbackTimer = window.setTimeout(() => {
+        if (!this.receivedWelcome && this.shouldStayConnected && !this.destroyed) {
+          this.startLocalSimulation();
+        }
+      }, 1500);
+    }
 
     ws.onopen = () => {
       if (this.ws !== ws) return;
@@ -694,26 +762,46 @@ export class IronMesaEngine {
       } catch {
         return;
       }
+      if (msg.type === 'welcome') {
+        clearTimeout(this.wsFallbackTimer);
+        this.receivedWelcome = true;
+        this.isOffline = false;
+      }
       this.handleServerMessage(msg);
     };
 
     ws.onclose = () => {
       if (this.ws !== ws) return;
       this.ws = null;
-      this.emitHud(true);
-      if (this.shouldStayConnected && !this.destroyed) {
-        clearTimeout(this.reconnectTimer);
-        this.reconnectTimer = window.setTimeout(() => this.openSocket(), 1800);
+      if (!this.shouldStayConnected || this.destroyed) {
+        this.emitHud(true);
+        return;
       }
+      if (!this.receivedWelcome) {
+        this.startLocalSimulation();
+        return;
+      }
+      this.emitHud(true);
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = window.setTimeout(() => this.openSocket(), 1800);
     };
 
     ws.onerror = () => {
+      if (this.ws !== ws) return;
+      if (!this.receivedWelcome) {
+        this.startLocalSimulation();
+        return;
+      }
       this.errorMsg = 'Connection interrupted — retrying...';
       this.emitHud(true);
     };
   }
 
   private send(msg: ClientMessage) {
+    if (this.localSim) {
+      this.localSim.send(msg);
+      return;
+    }
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
       this.ws.send(JSON.stringify(msg));
     }
@@ -1982,7 +2070,8 @@ export class IronMesaEngine {
 
     this.onHudUpdate({
       phase: this.phase,
-      connected: Boolean(this.ws && this.ws.readyState === WebSocket.OPEN),
+      connected: this.isOffline || Boolean(this.ws && this.ws.readyState === WebSocket.OPEN),
+      offline: this.isOffline,
       roomCode: snap?.roomCode || this.desiredRoom,
       mode: snap?.mode || this.desiredMode,
       mapId: snap?.mapId || this.currentMapId,
@@ -2037,6 +2126,8 @@ export class IronMesaEngine {
     cancelAnimationFrame(this.frameId);
     clearTimeout(this.frameId);
     clearTimeout(this.reconnectTimer);
+    clearTimeout(this.wsFallbackTimer);
+    this.stopLocalSim();
     if (this.ws) {
       this.ws.close();
       this.ws = null;
